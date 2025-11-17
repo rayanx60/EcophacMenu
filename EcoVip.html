@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>منيو</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body { font-family: 'Cairo', sans-serif; margin:0; padding:0; background: linear-gradient(135deg,#f0f0f5,#cce0ff); direction:rtl; }
+.container { max-width:1200px; margin:auto; padding:20px; }
+h1,h2,h3 { text-align:center; }
+.cards { display:flex; flex-wrap:wrap; justify-content:center; gap:20px; }
+.card { background:#fff; border-radius:15px; box-shadow:0 5px 20px rgba(0,0,0,0.1); width:220px; padding:15px; display:flex; flex-direction:column; align-items:center; transition:0.3s; }
+.card img { width:120px; height:120px; border-radius:10px; object-fit:cover; margin-bottom:10px; }
+.card h3 { margin:5px 0; }
+.status { font-weight:bold; margin:5px 0; }
+.status.available { color:green; }
+.status.unavailable { color:red; }
+input, select, textarea { width:90%; padding:8px; margin:5px 0; border-radius:8px; border:1px solid #ccc; font-size:16px; }
+button { padding:10px 15px; border:none; border-radius:10px; cursor:pointer; font-weight:bold; margin-top:5px; width:95%; }
+.btn-order { background:#28a745; color:white; transition:0.3s; }
+.btn-order:hover { background:#218838; }
+.btn-admin { background:#007bff; color:white; transition:0.3s; }
+.btn-admin:hover { background:#0056b3; }
+#adminPanel, #viewerPanel { display:none; background:#f8f9fa; padding:20px; border-radius:15px; box-shadow:0 5px 20px rgba(0,0,0,0.1); margin-top:20px; }
+.admin-section { margin-bottom:30px; }
+.admin-section h3 { margin-bottom:10px; text-align:right; }
+.order-log, .stock-info { background:#fff; padding:15px; border-radius:15px; box-shadow:0 5px 20px rgba(0,0,0,0.1); max-height:300px; overflow:auto; margin-top:10px; }
+@media(max-width:600px){ .cards{flex-direction:column;align-items:center;} .card{width:90%;} }
+.address { text-align:center; font-size:18px; font-weight:bold; margin-bottom:15px; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🍽️ ECOPHAC MENU</h1>
+  <div class="address" id="storeAddress"> Designed by:Eng.Rayan </div>
+
+  <div class="cards" id="productCards"></div>
+
+  <button class="btn-admin" onclick="openAdmin()">📌 دخول المسؤول</button>
+  <button class="btn-admin" onclick="openViewer()">📄 كشف الطلبات</button>
+
+  <!-- لوحة المسؤول -->
+  <div id="adminPanel">
+    <div class="admin-section">
+      <h2>لوحة المسؤول</h2>
+      <button class="btn-admin" onclick="logoutAdmin()">🔒 تسجيل الخروج</button>
+    </div>
+
+    <!-- قسم التعديلات -->
+    <div class="admin-section">
+      <h3>🛠 قسم التعديلات</h3>
+
+      <p><b>تغيير العنوان:</b></p>
+      <input id="newAddress" placeholder="اكتب العنوان الجديد">
+      <button class="btn-order" onclick="updateAddress()">تحديث العنوان</button>
+
+      <hr>
+
+      <h3>➕ إضافة منتج جديد</h3>
+      <input id="newProductName" placeholder="اسم المنتج">
+      <input id="newProductStock" type="number" min="0" placeholder="الكمية المتوفرة">
+      <button class="btn-order" onclick="addProduct()">إضافة المنتج</button>
+
+      <hr>
+
+      <h3>🖼️ إدارة صور المنتجات</h3>
+      <div id="imageList"></div>
+
+      <hr>
+
+      <h3>📦 تعديل المخزون وحذف المنتجات</h3>
+      <div id="stockList" class="stock-info"></div>
+
+      <hr>
+
+      <h3>🔑 إدارة كلمات السر</h3>
+      <p>كلمة سر المسؤول الرئيسي:</p>
+      <input type="password" id="adminPassInput" placeholder="أدخل كلمة سر جديدة">
+      <p>كلمة سر كشف الطلبات:</p>
+      <input type="password" id="viewerPassInput" placeholder="أدخل كلمة سر جديدة">
+      <button class="btn-order" onclick="updatePasswords()">تحديث كلمات السر</button>
+    </div>
+
+    <!-- قسم الطلبات -->
+    <div class="admin-section">
+      <h3>📋 قسم الطلبات</h3>
+      <div id="ordersList" class="order-log"></div>
+    </div>
+  </div>
+
+  <!-- لوحة كشف الطلبات -->
+  <div id="viewerPanel">
+    <h2>📄 كشف الطلبات</h2>
+    <button class="btn-admin" onclick="logoutViewer()">🔒 تسجيل الخروج</button>
+    <div id="ordersViewer" class="order-log"></div>
+  </div>
+</div>
+
+<script>
+let products = {
+    "قهوة": { stock:25, img:"" },
+    "شاي": { stock:50, img:"" },
+    "نسكافيه بلاك": { stock:30, img:"" },
+    "قهوة فرنسي": { stock:40, img:"" },
+    "نسكافيه مع لبن": { stock:35, img:"" }
+};
+let storeAddress = "📍 العنوان: شارع مثال 123";
+
+let adminPassword = "N72BGAF4";
+let viewerPassword = "Tgyfdyg123";
+
+// إنشاء بطاقة منتج
+function createProductCard(name) {
+    let container = document.getElementById("productCards");
+    let stock = products[name].stock;
+    let img = products[name].img || 'https://via.placeholder.com/120';
+    let status = stock === 0 ? "❌ غير متوفر" : "متوفر";
+    let statusClass = stock === 0 ? "unavailable" : "available";
+
+    let card = document.createElement("div");
+    card.className = "card";
+    card.id = `card-${name}`;
+    card.innerHTML = `
+        <img id="img-${name}" src="${img}">
+        <h3>${name}</h3>
+        <div class="status ${statusClass}" id="status-${name}">${status}</div>
+        <input id="name-${name}" placeholder="اسمك">
+        <input id="qty-${name}" type="number" min="1" ${stock!==-1?`max="${stock}"`:''} value="1">
+        <textarea id="note-${name}" placeholder="ملاحظات (اختياري)"></textarea>
+        <button class="btn-order" onclick="orderProduct('${name}')">إرسال الطلب</button>
+    `;
+    container.appendChild(card);
+}
+
+// تحميل كل البطاقات
+function loadProducts() {
+    document.getElementById("productCards").innerHTML = '';
+    for(let name in products){
+        createProductCard(name);
+    }
+}
+loadProducts();
+
+// تحديث الحالة
+function updateStatus(name){
+    let stock = products[name].stock;
+    let status = document.getElementById(`status-${name}`);
+    let qtyBox = document.getElementById(`qty-${name}`);
+
+    if(stock===0){
+        status.textContent = "❌ غير متوفر";
+        status.className = "status unavailable";
+        qtyBox.value=0;
+        qtyBox.max=0;
+    } else {
+        status.textContent = "متوفر";
+        status.className = "status available";
+        if(stock!==-1) qtyBox.max=stock;
+    }
+    loadStockList();
+    loadImageList();
+}
+
+// طلب المنتج
+function orderProduct(name){
+    let stock = products[name].stock;
+    let qtyInput = document.getElementById(`qty-${name}`);
+    let qty = parseInt(qtyInput.value);
+    let user = document.getElementById(`name-${name}`).value.trim();
+    let note = document.getElementById(`note-${name}`).value.trim();
+
+    if(user==="" || qty<1){
+        alert("من فضلك اكتب الاسم والكمية");
+        return;
+    }
+    if(stock!==-1 && qty>stock){
+        qtyInput.value = stock;
+        alert("لا يمكنك طلب أكثر من الكمية المتوفرة");
+        return;
+    }
+    if(stock!==-1) products[name].stock -= qty;
+
+    updateStatus(name);
+
+    document.getElementById("ordersList").innerHTML += 
+    `${name} — <b>${user}</b> طلب <b>${qty}</b> ${note? " — ملاحظة: "+note : ""}<br>`;
+}
+
+// لوحة المسؤول
+function openAdmin(){
+    let pass = prompt("ادخل كلمة سر المسؤول:");
+    if(pass===adminPassword){
+        document.getElementById("adminPanel").style.display="block";
+        loadStockList();
+        loadImageList();
+        document.getElementById("newAddress").value = storeAddress.replace("📍 العنوان: ","");
+    } else {
+        alert("❌ كلمة سر خاطئة");
+    }
+}
+
+// لوحة كشف الطلبات
+function openViewer(){
+    let pass = prompt("ادخل كلمة سر كشف الطلبات:");
+    if(pass===viewerPassword){
+        document.getElementById("viewerPanel").style.display="block";
+        document.getElementById("ordersViewer").innerHTML = document.getElementById("ordersList").innerHTML;
+    } else {
+        alert("❌ كلمة سر خاطئة");
+    }
+}
+
+// تسجيل الخروج
+function logoutAdmin(){
+    if(confirm("هل تريد تسجيل الخروج من لوحة المسؤول؟")){
+        document.getElementById("adminPanel").style.display="none";
+        alert("تم تسجيل الخروج بنجاح");
+    }
+}
+
+function logoutViewer(){
+    if(confirm("هل تريد تسجيل الخروج من كشف الطلبات؟")){
+        document.getElementById("viewerPanel").style.display="none";
+        alert("تم تسجيل الخروج بنجاح");
+    }
+}
+
+// تحديث العنوان
+function updateAddress(){
+    let newAddr = document.getElementById("newAddress").value.trim();
+    if(newAddr===""){ alert("ادخل عنوان صحيح"); return; }
+    storeAddress = "📍 العنوان: " + newAddr;
+    document.getElementById("storeAddress").textContent = storeAddress;
+    alert("تم تحديث العنوان بنجاح");
+}
+
+// إضافة منتجات جديدة
+function addProduct(){
+    let name = document.getElementById("newProductName").value.trim();
+    let stock = parseInt(document.getElementById("newProductStock").value);
+    if(name==="" || isNaN(stock) || stock<0){
+        alert("أدخل اسم وكمية صحيحة");
+        return;
+    }
+    products[name]={stock:stock,img:""};
+    createProductCard(name);
+    loadStockList();
+    loadImageList();
+    document.getElementById("newProductName").value="";
+    document.getElementById("newProductStock").value="";
+}
+
+// إدارة الصور
+function loadImageList(){
+    let box = document.getElementById("imageList");
+    box.innerHTML = "";
+    for(let name in products){
+        box.innerHTML += `<p><b>${name}:</b> <input type="file" accept="image/*" onchange="uploadImage(event,'${name}')"></p>`;
+    }
+}
+function uploadImage(event,name){
+    let file = event.target.files[0];
+    if(!file) return;
+    let reader = new FileReader();
+    reader.onload = function(e){
+        products[name].img = e.target.result;
+        document.getElementById(`img-${name}`).src=e.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+// المخزون وإضافة زر حذف
+function loadStockList(){
+    let box = document.getElementById("stockList");
+    box.innerHTML="";
+    for(let name in products){
+        let stock = products[name].stock;
+        let amount = stock===-1? "غير محدود":stock;
+        box.innerHTML+=`
+        <p>
+            <b>${name}:</b> 
+            <input id="edit-${name}" type="number" min="0" placeholder="كمية جديدة"> 
+            <button class="btn-order" onclick="updateStock('${name}')">تحديث</button> 
+            <button class="btn-admin" onclick="deleteProduct('${name}')">❌ حذف المنتج</button>
+            المتوفر: ${amount}
+        </p>`;
+    }
+}
+function updateStock(name){
+    let newAmount = parseInt(document.getElementById(`edit-${name}`).value);
+    if(isNaN(newAmount)||newAmount<0){ alert("كمية غير صحيحة"); return;}
+    products[name].stock=newAmount;
+    updateStatus(name);
+}
+function deleteProduct(name){
+    if(confirm(`هل أنت متأكد أنك تريد حذف المنتج "${name}" نهائياً؟`)){
+        delete products[name];
+        let card = document.getElementById(`card-${name}`);
+        if(card) card.remove();
+        loadStockList();
+        loadImageList();
+        alert(`تم حذف المنتج "${name}" بنجاح`);
+    }
+}
+
+// تحديث كلمات السر
+function updatePasswords(){
+    let newAdmin = document.getElementById("adminPassInput").value.trim();
+    let newViewer = document.getElementById("viewerPassInput").value.trim();
+
+    if(newAdmin !== "") adminPassword = newAdmin;
+    if(newViewer !== "") viewerPassword = newViewer;
+
+    document.getElementById("adminPassInput").value="";
+    document.getElementById("viewerPassInput").value="";
+    alert("تم تحديث كلمات السر بنجاح!");
+}
+</script>
+</body>
+</html>
